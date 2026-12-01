@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
-import pandas as pd
 import numpy as np
+import pandas as pd
 from scipy.stats import norm
 
 
@@ -172,3 +172,8 @@ returns = pd.Series([0.15, 0.5, 0.2, -0.16, -0.2, -0.1, 0.5, 0.10])
 var = calc_value_at_risk(returns)
 
 print(var)
+
+
+# TODO:
+# add the following metrics:
+# BETA, CORRELATION, TRACKING ERROR, INFORMATION RATIO, PERFORMANCE DSTB

@@ -14,23 +14,31 @@ def download_klines(symbol: str, start: str, end: str) -> pd.DataFrame:
     start_ms = int(pd.Timestamp(start, tz="UTC").timestamp() * 1000)
     end_ms = int(pd.Timestamp(end, tz="UTC").timestamp() * 1000)
 
-    response = requests.get(
-        f"{BASE_URL}/fapi/v1/klines",
-        params={
-            "symbol": symbol,
-            "interval": "1d",
-            "startTime": start_ms,
-            "endTime": end_ms - 1,
-            "limit": 1000,
-        },
-        timeout=20,
-    )
+    all_candles = []
+    while start_ms < end_ms:
+        response = requests.get(
+            f"{BASE_URL}/fapi/v1/klines",
+            params={
+                "symbol": symbol,
+                "interval": "1d",
+                "startTime": start_ms,
+                "endTime": end_ms - 1,
+                "limit": 1000,
+            },
+            timeout=20,
+        )
 
-    response.raise_for_status()
-    candles = response.json()
+        response.raise_for_status()
+        candles = response.json()
 
-    if not isinstance(candles, list) or not candles:
-        raise ValueError(f"No candle data returned : {candles}")
+        if not candles:
+            break
+
+        all_candles.extend(candles)
+        start_ms = candles[-1][6] + 1
+
+    if not all_candles:
+        raise ValueError("No candle data returned")
 
     columns = [
         "open_time",
@@ -47,12 +55,62 @@ def download_klines(symbol: str, start: str, end: str) -> pd.DataFrame:
         "ignore",
     ]
 
-    df = pd.DataFrame(candles, columns=columns)
+    df = pd.DataFrame(all_candles, columns=columns)
 
     df["date"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
     df["close"] = pd.to_numeric(df["close"])
 
     return df[["date", "close"]].sort_values("date").reset_index(drop=True)
+
+
+def download_funding_rates(
+    symbol: str,
+    start_date: str,
+    end_date: str,
+) -> pd.DataFrame:
+    start_ms = int(pd.Timestamp(start_date, tz="UTC").timestamp() * 1000)
+    end_ms = int(pd.Timestamp(end_date, tz="UTC").timestamp() * 1000)
+
+    all_funding_rates = []
+
+    while start_ms < end_ms:
+        response = requests.get(
+            f"{BASE_URL}/fapi/v1/fundingRate",
+            params={
+                "symbol": symbol,
+                "startTime": start_ms,
+                "endTime": end_ms - 1,
+                "limit": 1000,
+            },
+            timeout=20,
+        )
+
+        response.raise_for_status()
+        funding_rates = response.json()
+
+        if not funding_rates:
+            break
+
+        all_funding_rates.extend(funding_rates)
+        start_ms = funding_rates[-1]["fundingTime"] + 1
+
+    if not all_funding_rates:
+        raise ValueError("No funding rate data returned")
+
+    columns = [
+        "symbol",
+        "fundingTime",
+        "fundingRate",
+        "markPrice",
+    ]
+
+    df = pd.DataFrame(all_funding_rates, columns=columns)
+
+    df["fundingTime"] = pd.to_datetime(df["fundingTime"], unit="ms", utc=True)
+    df["fundingRate"] = df["fundingRate"].astype(float)
+    df["markPrice"] = df["markPrice"].astype(float)
+
+    return df.set_index("fundingTime").sort_index()
 
 
 def calculate_log_returns(df: pd.DataFrame) -> pd.DataFrame:
