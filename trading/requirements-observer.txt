@@ -1,3 +1,0 @@
-requests>=2.32,<3
-websockets>=16,<17
-pyarrow>=27,<28

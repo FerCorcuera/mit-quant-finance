@@ -34,3 +34,8 @@ dev = [
     "jupyter (>=1.1.1,<2.0.0)",
     "pykernel (>=0.1.6,<0.2.0)"
 ]
+observer = [
+    "pyarrow (>=27,<28)",
+    "websockets (==16.0)",
+    "requests (>=2.34.2,<3)"
+]
